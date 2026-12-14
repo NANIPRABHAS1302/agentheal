@@ -1,0 +1,20 @@
+cff-version: 1.2.0
+title: "AgentHeal: Self-Healing Reliability Layer for Tool-Calling LLM Agents"
+message: "If you use AgentHeal or AgentHeal-Bench in your research or engineering projects, please cite this software."
+type: software
+version: "0.1.0"
+date-released: "2026-12-14"
+license: MIT
+repository-code: "https://github.com/NANIPRABHAS1302/agentheal"
+url: "https://github.com/NANIPRABHAS1302/agentheal"
+keywords:
+  - llm-agents
+  - tool-calling
+  - self-healing
+  - reliability
+  - observability
+  - opentelemetry
+  - benchmark
+authors:
+  - family-names: "AgentHeal Maintainers"
+    given-names: "Open-Source"

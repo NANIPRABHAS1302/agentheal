@@ -1,0 +1,46 @@
+name: Bug Report
+description: Report a reproducible defect in AgentHeal detectors, policies, adapters, CLI, or dashboard.
+title: "[Bug]: "
+labels:
+  - bug
+  - triage
+body:
+  - type: markdown
+    attributes:
+      value: Thank you for helping improve AgentHeal. Please provide an offline reproduction whenever possible.
+  - type: textarea
+    id: summary
+    attributes:
+      label: Problem Description
+      description: Concise summary of the unexpected behavior and what you expected instead.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Minimal Offline Reproduction
+      description: Paste a minimal Python snippet or CLI command that reproduces the issue without external API keys.
+      render: python
+    validations:
+      required: true
+  - type: dropdown
+    id: component
+    attributes:
+      label: Affected Component
+      options:
+        - Core Tracer & Detectors
+        - Recovery Engine & @heal
+        - Mock LLM & AgentHeal-Bench
+        - Framework Adapters
+        - Typer CLI
+        - Dashboard & OpenTelemetry Export
+        - Documentation / CI
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Environment
+      placeholder: Python 3.12, Windows 11 / Ubuntu 24.04, agentheal 0.1.0
+    validations:
+      required: true
