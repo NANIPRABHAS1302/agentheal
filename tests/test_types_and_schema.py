@@ -324,3 +324,44 @@ def test_nested_constraints_anyof_and_non_finite() -> None:
     excl_reasons = {(item["field"], item["reason"]) for item in excl_min_issues}
     assert ("val", "not_above_exclusive_minimum") in excl_reasons
     assert ("label", "invalid_format") in excl_reasons
+
+
+def test_datetime_and_ipv4_format_validation() -> None:
+    from agentheal.core import BadArgsDetector, ToolCallRecord, ToolSpec
+
+    schema: dict[str, Any] = {
+        "type": "object",
+        "properties": {
+            "created_at": {"type": "string", "format": "date-time"},
+            "ip": {"type": "string", "format": "ipv4"},
+        },
+        "required": ["created_at", "ip"],
+    }
+    valid = validate_argument_constraints(
+        {"created_at": "2026-03-15T10:30:00Z", "ip": "192.168.1.10"},
+        schema=schema,
+    )
+    assert valid == []
+
+    invalid = validate_argument_constraints(
+        {"created_at": "2026-03-15", "ip": "999.0.0.1"},
+        schema=schema,
+    )
+    reasons = {(v["field"], v["reason"]) for v in invalid}
+    assert ("created_at", "invalid_format") in reasons
+    assert ("ip", "invalid_format") in reasons
+
+    detector = BadArgsDetector()
+    spec = ToolSpec(name="log_event", input_schema=schema)
+    detection = detector.detect(
+        ToolCallRecord(
+            tool_name="log_event",
+            arguments={"created_at": "not-a-timestamp", "ip": "::1"},
+        ),
+        registry={"log_event": spec},
+    )
+    assert detection is not None
+    violations = detection.details.get("violations", [])
+    det_reasons = {(v["field"], v["reason"]) for v in violations}
+    assert ("created_at", "invalid_format") in det_reasons
+    assert ("ip", "invalid_format") in det_reasons
