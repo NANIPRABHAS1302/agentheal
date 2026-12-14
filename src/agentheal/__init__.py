@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from agentheal._version import __version__
 from agentheal.adapters import (
     AdapterExecution,
     AdapterToolCall,
@@ -57,6 +58,7 @@ from agentheal.core import (
     TraceSummary,
     WrongToolDetector,
 )
+from agentheal.dashboard import OtelExporter, SqliteTraceStore, create_app
 from agentheal.recovery import (
     Escalate,
     EscalationError,
@@ -75,8 +77,6 @@ from agentheal.recovery import (
     default_policies,
     heal,
 )
-
-__version__ = "0.1.0"
 
 __all__ = [
     "AdapterExecution",
@@ -118,6 +118,7 @@ __all__ = [
     "MockOpenAIClient",
     "OpenAIAdapter",
     "OpenAILoopResult",
+    "OtelExporter",
     "PlainFunctionAdapter",
     "RecoveryAction",
     "RecoveryContext",
@@ -132,6 +133,7 @@ __all__ = [
     "SchemaValidationResult",
     "SchemaViolationDetector",
     "Severity",
+    "SqliteTraceStore",
     "TaskOutcome",
     "TimeoutDetector",
     "ToolCallRecord",
@@ -143,6 +145,7 @@ __all__ = [
     "__version__",
     "build_default_tasks",
     "compute_metrics",
+    "create_app",
     "default_policies",
     "export_json",
     "export_markdown",
