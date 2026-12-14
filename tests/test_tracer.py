@@ -86,10 +86,13 @@ def test_jsonl_tracer_run_and_tool_lifecycle(tmp_path: Path) -> None:
 def test_tracer_exception_and_timeout_recording(tmp_path: Path) -> None:
     tracer = JsonlTracer(tmp_path / "errors.jsonl", agent_name="faulty-agent")
 
-    with pytest.raises(TimeoutError, match="gateway timeout"), tracer.trace_run() as run_ctx:
-        with run_ctx.trace_tool_call("remote_api", {"endpoint": "/v1"}) as span:
-            span.mark_timed_out(250.0)
-            raise TimeoutError("gateway timeout")
+    with (
+        pytest.raises(TimeoutError, match="gateway timeout"),
+        tracer.trace_run() as run_ctx,
+        run_ctx.trace_tool_call("remote_api", {"endpoint": "/v1"}) as span,
+    ):
+        span.mark_timed_out(250.0)
+        raise TimeoutError("gateway timeout")
 
     tool_results = tracer.read_events(trace_id=run_ctx.trace_id, kind=EventKind.TOOL_RESULT)
     assert len(tool_results) == 1

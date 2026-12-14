@@ -95,7 +95,7 @@ class ToolSpec:
     ) -> ToolSpec:
         from agentheal.core.schema import infer_schema_from_callable
 
-        resolved_name = name or getattr(fn, "__name__", "anonymous_tool")
+        resolved_name = name or str(getattr(fn, "__name__", "anonymous_tool"))
         inferred_input = infer_schema_from_callable(fn)
         return cls(
             name=resolved_name,

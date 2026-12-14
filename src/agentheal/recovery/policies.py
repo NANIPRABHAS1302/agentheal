@@ -290,7 +290,9 @@ class RepairArgs(RecoveryPolicy):
                 if ok:
                     updated = coerced
                     changes.append(f"coerced:{field_name}->{expected_type}")
-            elif isinstance(expected_type, Sequence) and not isinstance(expected_type, (str, bytes)):
+            elif isinstance(expected_type, Sequence) and not isinstance(
+                expected_type, (str, bytes)
+            ):
                 type_names = [str(item) for item in expected_type]
                 if not any(matches_json_type(updated, item) for item in type_names):
                     for candidate_type in type_names:
@@ -329,12 +331,18 @@ class RepairArgs(RecoveryPolicy):
                 changes.append(f"truncated:{field_name}")
 
         raw_enum = prop_schema.get("enum")
-        if isinstance(raw_enum, Sequence) and not isinstance(raw_enum, (str, bytes)) and raw_enum:
-            if updated not in raw_enum or any(
+        has_enum = (
+            isinstance(raw_enum, Sequence)
+            and not isinstance(raw_enum, (str, bytes))
+            and bool(raw_enum)
+        )
+        if has_enum and isinstance(raw_enum, Sequence):
+            enum_mismatch = updated not in raw_enum or any(
                 isinstance(updated, bool) != isinstance(item, bool)
                 for item in raw_enum
                 if updated == item
-            ):
+            )
+            if enum_mismatch:
                 matched_enum: Any = None
                 if isinstance(updated, str):
                     str_choices = [item for item in raw_enum if isinstance(item, str)]
@@ -355,7 +363,11 @@ class RepairArgs(RecoveryPolicy):
                 updated = matched_enum
                 changes.append(f"snapped_enum:{field_name}")
 
-        if self._clamp_bounds and isinstance(updated, (int, float)) and not isinstance(updated, bool):
+        if (
+            self._clamp_bounds
+            and isinstance(updated, (int, float))
+            and not isinstance(updated, bool)
+        ):
             minimum = prop_schema.get("minimum")
             if isinstance(minimum, (int, float)) and updated < minimum:
                 updated = int(minimum) if expected_type == "integer" else minimum
@@ -435,8 +447,7 @@ class RepairArgs(RecoveryPolicy):
         raw_required = input_schema.get("required")
         required_fields = (
             [str(item) for item in raw_required]
-            if isinstance(raw_required, Sequence)
-            and not isinstance(raw_required, (str, bytes))
+            if isinstance(raw_required, Sequence) and not isinstance(raw_required, (str, bytes))
             else []
         )
 

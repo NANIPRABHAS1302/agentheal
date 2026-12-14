@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import importlib
 import json
-from collections.abc import Callable
 from pathlib import Path
 from typing import Annotated, Any
 
@@ -37,7 +36,8 @@ from agentheal.cli.render import (
     render_server_banner,
 )
 from agentheal.core.tracer import JsonlTracer, TraceEvent
-from agentheal.core.types import EventKind, FailureType, TraceSummary, serialize_value
+from agentheal.core.types import EventKind, FailureType, TraceSummary
+from agentheal.dashboard.app import create_app
 from agentheal.recovery.engine import HealingResult, RecoveryEngine
 from agentheal.recovery.policies import (
     Escalate,
@@ -286,7 +286,9 @@ def _execute_via_adapter(
     )
 
 
-@app.command(name="run", help="Run an offline self-healing agent turn with optional fault injection.")
+@app.command(
+    name="run", help="Run an offline self-healing agent turn with optional fault injection."
+)
 def run_command(
     prompt: Annotated[str, typer.Argument(help="User prompt to execute with offline tools.")],
     adapter: Annotated[
@@ -298,7 +300,10 @@ def run_command(
         typer.Option(
             "--fault",
             "-f",
-            help="Fault to inject: none, schema_violation, wrong_tool, bad_args, timeout, empty_result, loop.",
+            help=(
+                "Fault to inject: none, schema_violation, wrong_tool, "
+                "bad_args, timeout, empty_result, loop."
+            ),
         ),
     ] = "none",
     trace_file: Annotated[
@@ -457,18 +462,14 @@ def replay_command(
         raise typer.Exit(code=1)
 
     all_events = JsonlTracer.load_jsonl(trace_file)
-    filtered = [
-        evt for evt in all_events if trace_id is None or evt.trace_id == trace_id
-    ]
+    filtered = [evt for evt in all_events if trace_id is None or evt.trace_id == trace_id]
     if not filtered:
         console.print("[bold yellow]No matching trace events found.[/bold yellow]")
         raise typer.Exit(code=1)
 
     summary = _summarize_events(filtered, trace_id=trace_id)
     display_events = (
-        [evt for evt in filtered if evt.kind in FAILURE_EVENT_KINDS]
-        if failures_only
-        else filtered
+        [evt for evt in filtered if evt.kind in FAILURE_EVENT_KINDS] if failures_only else filtered
     )
 
     if as_json:
@@ -494,32 +495,7 @@ def replay_command(
 
 
 def _build_dashboard_app(db_path: Path, trace_file: Path | None) -> Any:
-    try:
-        dashboard_mod = importlib.import_module("agentheal.dashboard.app")
-        factory: Callable[..., Any] = dashboard_mod.create_app
-        return factory(db_path=db_path, trace_file=trace_file)
-    except ModuleNotFoundError:
-        fastapi_mod = importlib.import_module("fastapi")
-        fallback_app: Any = fastapi_mod.FastAPI(title="AgentHeal API", version=__version__)
-
-        @fallback_app.get("/health")
-        def health() -> dict[str, Any]:
-            return {
-                "status": "ok",
-                "version": __version__,
-                "db_path": str(db_path),
-                "trace_file": str(trace_file) if trace_file is not None else None,
-            }
-
-        @fallback_app.get("/api/events")
-        def events() -> dict[str, Any]:
-            loaded = JsonlTracer.load_jsonl(trace_file) if trace_file else []
-            return {
-                "count": len(loaded),
-                "events": [serialize_value(evt.to_dict()) for evt in loaded],
-            }
-
-        return fallback_app
+    return create_app(db_path=db_path, trace_file=trace_file)
 
 
 def _launch_uvicorn(asgi_app: Any, host: str, port: int) -> None:

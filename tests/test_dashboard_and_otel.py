@@ -182,7 +182,9 @@ def test_fastapi_dashboard_endpoints_and_static_mount(tmp_path: Path) -> None:
 
     static_dir = tmp_path / "dist"
     static_dir.mkdir()
-    (static_dir / "index.html").write_text("<html><body>AgentHeal UI</body></html>", encoding="utf-8")
+    (static_dir / "index.html").write_text(
+        "<html><body>AgentHeal UI</body></html>", encoding="utf-8"
+    )
 
     app = create_app(
         db_path=tmp_path / "api.sqlite3",

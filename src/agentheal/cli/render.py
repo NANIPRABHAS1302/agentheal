@@ -40,8 +40,10 @@ def render_run_result(
     healing_result: HealingResult,
     trace_file: Path | None = None,
 ) -> None:
-    status_label = "HEALED" if healing_result.healed else (
-        "SUCCEEDED" if healing_result.succeeded else "ESCALATED"
+    status_label = (
+        "HEALED"
+        if healing_result.healed
+        else ("SUCCEEDED" if healing_result.succeeded else "ESCALATED")
     )
     status_style = "bold green" if healing_result.succeeded else "bold red"
 

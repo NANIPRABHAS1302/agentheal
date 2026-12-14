@@ -163,20 +163,14 @@ class RecoveryEngine:
             name: replace(spec, output_schema=None) for name, spec in registry.items()
         }
         for detector in self._detector_suite.detectors:
-            if isinstance(detector, WrongToolDetector):
-                finding = detector.detect(record, history=loop_history, registry=input_only_registry)
-                if finding is not None:
-                    return finding
-            elif isinstance(detector, SchemaViolationDetector):
-                finding = detector.detect(record, history=loop_history, registry=input_only_registry)
-                if finding is not None:
-                    return finding
-            elif isinstance(detector, BadArgsDetector):
-                finding = detector.detect(record, history=loop_history, registry=input_only_registry)
-                if finding is not None:
-                    return finding
-            elif check_loop and isinstance(detector, LoopDetector):
-                finding = detector.detect(record, history=loop_history, registry=input_only_registry)
+            is_pre_detector = isinstance(
+                detector,
+                (WrongToolDetector, SchemaViolationDetector, BadArgsDetector),
+            ) or (check_loop and isinstance(detector, LoopDetector))
+            if is_pre_detector:
+                finding = detector.detect(
+                    record, history=loop_history, registry=input_only_registry
+                )
                 if finding is not None:
                     return finding
         return None
@@ -285,9 +279,12 @@ class RecoveryEngine:
 
         for attempt_idx in range(1, max_total_attempts + 1):
             call_meta = dict(base_metadata)
-            if attempt_idx > 1 and "expected_tool" in call_meta:
-                if call_meta["expected_tool"] == current_tool:
-                    call_meta.pop("expected_tool", None)
+            if (
+                attempt_idx > 1
+                and "expected_tool" in call_meta
+                and call_meta["expected_tool"] == current_tool
+            ):
+                call_meta.pop("expected_tool", None)
 
             record = ToolCallRecord(
                 tool_name=current_tool,
@@ -355,9 +352,7 @@ class RecoveryEngine:
                         parent_span_id=parent_span_id,
                     )
 
-                post_history = (
-                    loop_history if not last_was_retry_backoff else list(history)
-                )
+                post_history = loop_history if not last_was_retry_backoff else list(history)
                 detection = self._detector_suite.detect_first(
                     record,
                     history=post_history,

@@ -36,9 +36,7 @@ class TaskOutcome:
             "category": self.category,
             "fault_injected": self.fault_injected,
             "expected_failure_type": (
-                self.expected_failure_type.value
-                if self.expected_failure_type is not None
-                else None
+                self.expected_failure_type.value if self.expected_failure_type is not None else None
             ),
             "tool_name": self.tool_name,
             "baseline_passed": self.baseline_passed,

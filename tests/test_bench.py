@@ -68,7 +68,9 @@ def test_mock_llm_determinism_routing_and_replan() -> None:
     assert llm_a.replan_from_failure(ctx_override) == ("search_docs_cache", {"query": "cached"})
 
     ctx_loop = RecoveryContext(
-        record=ToolCallRecord(tool_name="search_docs", arguments={"query": "distributed trace sampling"}),
+        record=ToolCallRecord(
+            tool_name="search_docs", arguments={"query": "distributed trace sampling"}
+        ),
         detection=det,
     )
     assert llm_a.replan_from_failure(ctx_loop) == ("search_docs", {"query": "distributed trace"})

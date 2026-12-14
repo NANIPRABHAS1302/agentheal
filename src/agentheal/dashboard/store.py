@@ -58,7 +58,8 @@ class SqliteTraceStore:
                 "CREATE INDEX IF NOT EXISTS idx_events_trace_ts ON events(trace_id, timestamp)"
             )
             conn.execute(
-                "CREATE INDEX IF NOT EXISTS idx_events_tool_failure ON events(tool_name, failure_type)"
+                "CREATE INDEX IF NOT EXISTS idx_events_tool_failure "
+                "ON events(tool_name, failure_type)"
             )
             conn.execute("CREATE INDEX IF NOT EXISTS idx_events_kind ON events(kind)")
             conn.commit()
@@ -131,9 +132,7 @@ class SqliteTraceStore:
             iso_timestamp=str(row["iso_timestamp"]),
             agent_name=str(row["agent_name"]),
             tool_name=str(row["tool_name"]) if row["tool_name"] is not None else None,
-            duration_ms=(
-                float(row["duration_ms"]) if row["duration_ms"] is not None else None
-            ),
+            duration_ms=(float(row["duration_ms"]) if row["duration_ms"] is not None else None),
             tokens_used=int(row["tokens_used"]),
             failure_type=FailureType(str(raw_failure)) if raw_failure is not None else None,
             payload=payload_dict,
@@ -148,9 +147,7 @@ class SqliteTraceStore:
                     (trace_id,),
                 )
             else:
-                cursor = conn.execute(
-                    "SELECT * FROM events ORDER BY timestamp ASC, rowid ASC"
-                )
+                cursor = conn.execute("SELECT * FROM events ORDER BY timestamp ASC, rowid ASC")
             return [self._row_to_event(row) for row in cursor.fetchall()]
 
     def get_trace_events(self, trace_id: str) -> list[TraceEvent]:
@@ -177,13 +174,22 @@ class SqliteTraceStore:
                     COUNT(*) AS event_count,
                     SUM(CASE WHEN kind = 'tool_call' THEN 1 ELSE 0 END) AS tool_calls,
                     SUM(CASE WHEN kind = 'failure_detected' THEN 1 ELSE 0 END) AS failure_count,
-                    SUM(CASE WHEN kind = 'recovery_attempt' THEN 1 ELSE 0 END) AS recoveries_attempted,
-                    SUM(CASE WHEN kind = 'recovery_succeeded' THEN 1 ELSE 0 END) AS recoveries_succeeded,
-                    SUM(CASE WHEN kind = 'recovery_failed' THEN 1 ELSE 0 END) AS recoveries_failed,
+                    SUM(
+                        CASE WHEN kind = 'recovery_attempt' THEN 1 ELSE 0 END
+                    ) AS recoveries_attempted,
+                    SUM(
+                        CASE WHEN kind = 'recovery_succeeded' THEN 1 ELSE 0 END
+                    ) AS recoveries_succeeded,
+                    SUM(
+                        CASE WHEN kind = 'recovery_failed' THEN 1 ELSE 0 END
+                    ) AS recoveries_failed,
                     SUM(tokens_used) AS total_tokens,
                     COALESCE(
                         MAX(CASE WHEN kind = 'run_end' THEN duration_ms END),
-                        SUM(CASE WHEN kind = 'tool_result' THEN COALESCE(duration_ms, 0.0) ELSE 0.0 END),
+                        SUM(
+                            CASE WHEN kind = 'tool_result'
+                            THEN COALESCE(duration_ms, 0.0) ELSE 0.0 END
+                        ),
                         0.0
                     ) AS total_duration_ms
                 FROM events
@@ -200,9 +206,7 @@ class SqliteTraceStore:
                 rec_fail = int(row["recoveries_failed"] or 0)
                 if failures == 0:
                     status = "ok"
-                elif rec_ok > 0 and rec_ok >= failures:
-                    status = "healed"
-                elif rec_ok > 0:
+                elif (rec_ok > 0 and rec_ok >= failures) or rec_ok > 0:
                     status = "healed"
                 elif rec_fail > 0:
                     status = "escalated"
@@ -230,7 +234,7 @@ class SqliteTraceStore:
         failure_types = [item.value for item in FailureType]
         counts: dict[tuple[str, str], dict[str, int]] = {}
         tools_seen: set[str] = set()
-        totals_by_failure: dict[str, int] = {ft: 0 for ft in failure_types}
+        totals_by_failure: dict[str, int] = dict.fromkeys(failure_types, 0)
         totals_by_tool: dict[str, int] = {}
 
         with self._connect() as conn:
@@ -296,9 +300,15 @@ class SqliteTraceStore:
                     COUNT(*) AS total_events,
                     SUM(CASE WHEN kind = 'tool_call' THEN 1 ELSE 0 END) AS total_tool_calls,
                     SUM(CASE WHEN kind = 'failure_detected' THEN 1 ELSE 0 END) AS total_failures,
-                    SUM(CASE WHEN kind = 'recovery_attempt' THEN 1 ELSE 0 END) AS recoveries_attempted,
-                    SUM(CASE WHEN kind = 'recovery_succeeded' THEN 1 ELSE 0 END) AS recoveries_succeeded,
-                    SUM(CASE WHEN kind = 'recovery_failed' THEN 1 ELSE 0 END) AS recoveries_failed,
+                    SUM(
+                        CASE WHEN kind = 'recovery_attempt' THEN 1 ELSE 0 END
+                    ) AS recoveries_attempted,
+                    SUM(
+                        CASE WHEN kind = 'recovery_succeeded' THEN 1 ELSE 0 END
+                    ) AS recoveries_succeeded,
+                    SUM(
+                        CASE WHEN kind = 'recovery_failed' THEN 1 ELSE 0 END
+                    ) AS recoveries_failed,
                     SUM(tokens_used) AS total_tokens
                 FROM events
                 """
