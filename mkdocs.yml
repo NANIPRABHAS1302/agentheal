@@ -1,0 +1,52 @@
+site_name: AgentHeal
+site_description: Self-healing reliability layer that traces, diagnoses, and recovers failures in tool-calling LLM agents.
+site_url: https://NANIPRABHAS1302.github.io/agentheal/
+repo_url: https://github.com/NANIPRABHAS1302/agentheal
+repo_name: NANIPRABHAS1302/agentheal
+
+theme:
+  name: material
+  palette:
+    - scheme: slate
+      primary: cyan
+      accent: teal
+      toggle:
+        icon: material/brightness-4
+        name: Switch to light mode
+    - scheme: default
+      primary: cyan
+      accent: teal
+      toggle:
+        icon: material/brightness-7
+        name: Switch to dark mode
+  features:
+    - navigation.tabs
+    - navigation.sections
+    - navigation.top
+    - content.code.copy
+    - search.highlight
+
+markdown_extensions:
+  - admonition
+  - pymdownx.details
+  - pymdownx.superfences:
+      custom_fences:
+        - name: mermaid
+          class: mermaid
+          format: !!python/name:pymdownx.superfences.fence_code_format
+  - pymdownx.tabbed:
+      alternate_style: true
+  - tables
+  - toc:
+      permalink: true
+
+nav:
+  - Home: index.md
+  - Quickstart: quickstart.md
+  - Architecture: architecture.md
+  - Detectors & Policies: detectors-and-policies.md
+  - Framework Adapters: adapters.md
+  - AgentHeal-Bench: benchmark.md
+  - CLI & Dashboard: cli-and-dashboard.md
+  - Community:
+      - Good First Issues: community/good-first-issues.md

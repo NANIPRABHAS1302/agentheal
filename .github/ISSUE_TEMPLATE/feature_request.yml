@@ -1,0 +1,27 @@
+name: Feature Request
+description: Propose a new detector, recovery policy, framework adapter, benchmark task, or dashboard view.
+title: "[Feature]: "
+labels:
+  - enhancement
+body:
+  - type: textarea
+    id: motivation
+    attributes:
+      label: Problem Statement & Motivation
+      description: What reliability or observability gap does this proposal address?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed API or Behavior
+      description: Describe the proposed Python API, CLI flag, or UI behavior.
+    validations:
+      required: true
+  - type: textarea
+    id: offline_plan
+    attributes:
+      label: Offline Testing Plan
+      description: How can this feature be verified deterministically without external API keys?
+    validations:
+      required: true
