@@ -9,7 +9,7 @@ from typing import Annotated, Any
 import typer
 from rich.console import Console
 
-from agentheal import __version__
+from agentheal._version import __version__
 from agentheal.adapters import (
     GeminiAdapter,
     LangGraphAdapter,
