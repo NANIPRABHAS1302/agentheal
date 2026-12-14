@@ -63,7 +63,11 @@ class OtelExporter:
             last = span_events_list[-1]
             start_ts = min(item.timestamp for item in span_events_list)
             duration_ms = next(
-                (item.duration_ms for item in reversed(span_events_list) if item.duration_ms is not None),
+                (
+                    item.duration_ms
+                    for item in reversed(span_events_list)
+                    if item.duration_ms is not None
+                ),
                 None,
             )
             if duration_ms is not None and duration_ms > 0.0:
@@ -72,7 +76,9 @@ class OtelExporter:
                 end_ts = max(item.timestamp for item in span_events_list)
 
             tool_name = next((item.tool_name for item in span_events_list if item.tool_name), None)
-            span_name = f"agentheal.tool.{tool_name}" if tool_name else f"agentheal.{first.kind.value}"
+            span_name = (
+                f"agentheal.tool.{tool_name}" if tool_name else f"agentheal.{first.kind.value}"
+            )
             span_kind = 3 if tool_name else 1
             tokens_total = sum(item.tokens_used for item in span_events_list)
             failures = [
@@ -112,7 +118,9 @@ class OtelExporter:
                     _otlp_attribute("agentheal.event_kind", item.kind.value),
                 ]
                 if item.failure_type is not None:
-                    ev_attrs.append(_otlp_attribute("agentheal.failure_type", item.failure_type.value))
+                    ev_attrs.append(
+                        _otlp_attribute("agentheal.failure_type", item.failure_type.value)
+                    )
                 if item.payload.get("policy_name"):
                     ev_attrs.append(
                         _otlp_attribute("agentheal.policy_name", str(item.payload["policy_name"]))

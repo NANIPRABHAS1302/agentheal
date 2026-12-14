@@ -71,7 +71,11 @@ class FaultInjector:
             )
 
         if fault.failure_type is FailureType.SCHEMA_VIOLATION:
-            if fault.variant == "typo_key" and fault.corrupt_field and fault.corrupt_field in args_copy:
+            if (
+                fault.variant == "typo_key"
+                and fault.corrupt_field
+                and fault.corrupt_field in args_copy
+            ):
                 field_name = fault.corrupt_field
                 typo_key = (
                     f"{field_name[0]}{field_name[2]}{field_name[1]}{field_name[3:]}"
@@ -174,9 +178,7 @@ class FaultInjector:
 
         def faulty_wrapper(**kwargs: Any) -> Any:
             state["invocations"] += 1
-            should_fail = (
-                fault.unrecoverable or state["invocations"] <= fault.transient_failures
-            )
+            should_fail = fault.unrecoverable or state["invocations"] <= fault.transient_failures
             if fault.failure_type is FailureType.TIMEOUT and should_fail:
                 raise TimeoutError(
                     f"Injected timeout on '{tool_name}' (invocation {state['invocations']})"

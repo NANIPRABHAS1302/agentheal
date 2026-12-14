@@ -458,8 +458,7 @@ def _validate_value_constraints(
         nested_req_raw = prop_schema.get("required")
         nested_req = (
             {str(item) for item in nested_req_raw}
-            if isinstance(nested_req_raw, Sequence)
-            and not isinstance(nested_req_raw, (str, bytes))
+            if isinstance(nested_req_raw, Sequence) and not isinstance(nested_req_raw, (str, bytes))
             else set()
         )
         for child_key, child_val in value.items():

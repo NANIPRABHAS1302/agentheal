@@ -37,11 +37,7 @@ STOP_WORDS = frozenset(
 
 
 def _tokenize(text: str) -> set[str]:
-    return {
-        tok
-        for tok in WORD_TOKEN_PATTERN.findall(text.lower())
-        if tok not in STOP_WORDS
-    }
+    return {tok for tok in WORD_TOKEN_PATTERN.findall(text.lower()) if tok not in STOP_WORDS}
 
 
 class FailureDetector(ABC):
@@ -361,8 +357,7 @@ class BadArgsDetector(FailureDetector):
                 tool_name=record.tool_name,
                 call_id=record.call_id,
                 message=(
-                    f"Invalid argument values for '{record.tool_name}' in fields: "
-                    f"{invalid_fields}."
+                    f"Invalid argument values for '{record.tool_name}' in fields: {invalid_fields}."
                 ),
                 severity=Severity.MEDIUM,
                 details={
@@ -493,9 +488,7 @@ class EmptyResultDetector(FailureDetector):
 
     def __init__(self, *, container_keys: Sequence[str] | None = None) -> None:
         self._container_keys = (
-            frozenset(container_keys)
-            if container_keys is not None
-            else self.DEFAULT_CONTAINER_KEYS
+            frozenset(container_keys) if container_keys is not None else self.DEFAULT_CONTAINER_KEYS
         )
 
     @staticmethod
@@ -640,9 +633,7 @@ class LoopDetector(FailureDetector):
             pattern = tail[:period]
             if len(set(pattern)) < 2:
                 continue
-            matches_cycle = all(
-                tail[idx] == pattern[idx % period] for idx in range(needed)
-            )
+            matches_cycle = all(tail[idx] == pattern[idx % period] for idx in range(needed))
             if matches_cycle:
                 cycle_tools = [item.tool_name for item in window[-period:]]
                 return FailureDetection(
@@ -677,9 +668,7 @@ class LoopDetector(FailureDetector):
                 detector_name=self.name,
                 tool_name=record.tool_name,
                 call_id=record.call_id,
-                message=(
-                    f"Detected {streak} consecutive failing calls to '{record.tool_name}'."
-                ),
+                message=(f"Detected {streak} consecutive failing calls to '{record.tool_name}'."),
                 severity=Severity.HIGH,
                 details={
                     "reason": "consecutive_failure_streak",

@@ -16,7 +16,9 @@ def export_json(
     *,
     include_outcomes: bool = True,
 ) -> str:
-    content = json.dumps(report.to_dict(include_outcomes=include_outcomes), indent=2, sort_keys=True)
+    content = json.dumps(
+        report.to_dict(include_outcomes=include_outcomes), indent=2, sort_keys=True
+    )
     if path is not None:
         target = Path(path)
         target.parent.mkdir(parents=True, exist_ok=True)
@@ -41,9 +43,12 @@ def export_markdown(
         "",
         "| Metric | Baseline | AgentHeal | Delta |",
         "| :--- | ---: | ---: | ---: |",
-        f"| Task Success Rate | {_pct(m.baseline_success_rate)} ({m.baseline_passed}/{m.total_tasks}) "
-        f"| {_pct(m.healed_success_rate)} ({m.healed_passed}/{m.total_tasks}) "
-        f"| +{_pct(m.success_rate_delta)} |",
+        (
+            f"| Task Success Rate | {_pct(m.baseline_success_rate)} "
+            f"({m.baseline_passed}/{m.total_tasks}) "
+            f"| {_pct(m.healed_success_rate)} ({m.healed_passed}/{m.total_tasks}) "
+            f"| +{_pct(m.success_rate_delta)} |"
+        ),
         f"| Fault Recovery Rate | 0.00% (0/{m.fault_injected_tasks}) "
         f"| {_pct(m.recovery_rate)} ({m.faults_recovered}/{m.fault_injected_tasks}) "
         f"| +{_pct(m.recovery_rate)} |",

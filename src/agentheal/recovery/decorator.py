@@ -13,9 +13,10 @@ from agentheal.recovery.engine import HealingResult, RecoveryEngine, default_pol
 from agentheal.recovery.policies import FallbackTool, RecoveryPolicy
 
 R = TypeVar("R")
+R_co = TypeVar("R_co", covariant=True)
 
 
-class HealedCallable(Protocol[R]):
+class HealedCallable(Protocol[R_co]):
     engine: RecoveryEngine
     tool_spec: ToolSpec
     history: list[ToolCallRecord]
@@ -23,7 +24,7 @@ class HealedCallable(Protocol[R]):
 
     def reset_history(self) -> None: ...
 
-    def __call__(self, *args: Any, **kwargs: Any) -> R: ...
+    def __call__(self, *args: Any, **kwargs: Any) -> R_co: ...
 
 
 def _bind_arguments_lenient(

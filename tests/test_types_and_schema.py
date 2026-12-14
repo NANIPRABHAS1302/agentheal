@@ -66,8 +66,9 @@ def test_failure_type_enum_values() -> None:
     }
     actual = {member.value for member in FailureType}
     assert actual == expected
-    assert FailureType.SCHEMA_VIOLATION == "schema_violation"
-    assert FailureType.LOOP == "loop"
+    assert isinstance(FailureType.SCHEMA_VIOLATION, str)
+    assert FailureType.SCHEMA_VIOLATION.value == "schema_violation"
+    assert FailureType.LOOP.value == "loop"
 
 
 def test_serialize_value_and_canonical_json() -> None:
@@ -323,4 +324,3 @@ def test_nested_constraints_anyof_and_non_finite() -> None:
     excl_reasons = {(item["field"], item["reason"]) for item in excl_min_issues}
     assert ("val", "not_above_exclusive_minimum") in excl_reasons
     assert ("label", "invalid_format") in excl_reasons
-

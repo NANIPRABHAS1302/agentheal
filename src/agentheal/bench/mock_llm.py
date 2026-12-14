@@ -139,9 +139,7 @@ class MockLLM:
         prompt: str,
         tools: Mapping[str, ToolSpec],
     ) -> LLMToolCall:
-        prompt_tokens = {
-            tok.lower() for tok in re.findall(r"[a-zA-Z0-9]{2,}", prompt)
-        }
+        prompt_tokens = {tok.lower() for tok in re.findall(r"[a-zA-Z0-9]{2,}", prompt)}
         best_score = -1.0
         best_spec: ToolSpec | None = None
         for tool_name in sorted(tools.keys()):
@@ -215,9 +213,7 @@ class MockLLM:
             for spec in tools.values()
         )
         prompt_tokens = (
-            self._config.base_prompt_tokens
-            + estimate_tokens(prompt)
-            + min(240, tool_schema_tokens)
+            self._config.base_prompt_tokens + estimate_tokens(prompt) + min(240, tool_schema_tokens)
         )
         completion_payload = canonical_json(chosen.to_dict())
         completion_tokens = estimate_tokens(completion_payload)

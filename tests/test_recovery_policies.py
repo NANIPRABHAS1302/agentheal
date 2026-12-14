@@ -104,9 +104,9 @@ def test_repair_args_aliases_typos_coercion_and_constraints() -> None:
 def test_repair_args_defaults_bounds_non_finite_and_skip() -> None:
     spec = _search_spec()
     policy = RepairArgs(
-        custom_repairer=lambda _ctx, args: {**args, "limit": 10}
-        if args.get("limit") == 999
-        else None
+        custom_repairer=lambda _ctx, args: (
+            {**args, "limit": 10} if args.get("limit") == 999 else None
+        )
     )
 
     missing_rec = ToolCallRecord(
