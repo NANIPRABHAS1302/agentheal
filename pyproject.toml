@@ -23,7 +23,13 @@ classifiers = [
     "Programming Language :: Python :: 3.12",
     "Typing :: Typed",
 ]
-dependencies = []
+dependencies = [
+    "typer>=0.12.0",
+    "rich>=13.7.0",
+]
+
+[project.scripts]
+agentheal = "agentheal.cli.main:app"
 
 [project.optional-dependencies]
 dev = [
