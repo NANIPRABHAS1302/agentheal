@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import datetime
 import inspect
+import ipaddress
 import math
 import re
 import types
@@ -230,6 +231,20 @@ def _is_valid_format(value: str, fmt: str) -> bool:
         try:
             datetime.date.fromisoformat(value)
             return len(value) == 10
+        except ValueError:
+            return False
+    if fmt == "date-time":
+        if "T" not in value and "t" not in value and " " not in value:
+            return False
+        try:
+            datetime.datetime.fromisoformat(value)
+            return True
+        except ValueError:
+            return False
+    if fmt == "ipv4":
+        try:
+            ipaddress.IPv4Address(value)
+            return True
         except ValueError:
             return False
     if fmt == "uuid":
