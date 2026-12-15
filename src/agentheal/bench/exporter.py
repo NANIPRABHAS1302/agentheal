@@ -1,13 +1,36 @@
 from __future__ import annotations
 
+import csv
+import io
 import json
+from dataclasses import fields
 from pathlib import Path
 
-from agentheal.bench.metrics import BenchmarkReport
+from agentheal.bench.metrics import BenchmarkReport, TaskOutcome
 
 
 def _pct(value: float) -> str:
     return f"{value * 100.0:.2f}%"
+
+
+def export_csv(report: BenchmarkReport, path: Path | str | None = None) -> str:
+    """Write one row per task, keeping list-valued fields as JSON arrays."""
+    stream = io.StringIO(newline="")
+    writer = csv.DictWriter(stream, fieldnames=[field.name for field in fields(TaskOutcome)])
+    writer.writeheader()
+    for outcome in report.outcomes:
+        writer.writerow(
+            {
+                key: json.dumps(value) if isinstance(value, list) else value
+                for key, value in outcome.to_dict().items()
+            }
+        )
+    content = stream.getvalue()
+    if path is not None:
+        target = Path(path)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(content, encoding="utf-8", newline="")
+    return content
 
 
 def export_json(
