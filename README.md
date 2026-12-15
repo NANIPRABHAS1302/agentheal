@@ -81,6 +81,7 @@ print(result)
 agentheal run "search documentation for oauth" --adapter openai --fault wrong_tool --trace-file run.jsonl
 agentheal replay run.jsonl
 agentheal bench --seed 42 --json-out bench.json --md-out bench.md
+agentheal bench --limit 10 --csv-out tasks.csv
 agentheal serve --host 127.0.0.1 --port 8000 --trace-file run.jsonl
 ```
 

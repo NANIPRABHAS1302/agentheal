@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from agentheal.bench.exporter import export_json, export_markdown
+from agentheal.bench.exporter import export_csv, export_json, export_markdown
 from agentheal.bench.fault_injector import FaultInjector, FaultSpec, InjectedCall
 from agentheal.bench.metrics import (
     BenchmarkMetrics,
@@ -43,6 +43,7 @@ __all__ = [
     "build_default_tasks",
     "compute_metrics",
     "estimate_tokens",
+    "export_csv",
     "export_json",
     "export_markdown",
 ]
