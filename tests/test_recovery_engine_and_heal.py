@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 from pathlib import Path
 from typing import Any, Literal
 
@@ -292,3 +293,90 @@ def test_heal_decorator_mapping_fallbacks_and_loop_break() -> None:
     assert search_articles.last_result is not None
     assert search_articles.last_result.healed is True
     assert search_articles.last_result.detections[0].failure_type is FailureType.LOOP
+
+
+@pytest.mark.asyncio
+async def test_async_heal_recovers_schema_timeout_and_empty_result(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    recorded_delays: list[float] = []
+
+    async def fake_async_sleep(delay: float) -> None:
+        recorded_delays.append(delay)
+
+    monkeypatch.setattr(asyncio, "sleep", fake_async_sleep)
+
+    @heal
+    async def async_lookup(query: str, limit: int = 5) -> dict[str, Any]:
+        return {"query": query, "limit": limit}
+
+    repaired = await async_lookup(qurey="async agents", limit="7", extra_field=True)
+    assert repaired == {"query": "async agents", "limit": 7}
+    assert async_lookup.last_result is not None
+    assert async_lookup.last_result.healed is True
+    assert async_lookup.last_result.detections[0].failure_type is FailureType.SCHEMA_VIOLATION
+
+    attempts = {"count": 0}
+
+    @heal(
+        policies=[
+            RetryBackoff(max_retries=2, base_delay_seconds=0.05, backoff_factor=2.0),
+            Escalate(),
+        ],
+        max_attempts=3,
+    )
+    async def async_flaky_fetch(resource_id: str) -> dict[str, str]:
+        attempts["count"] += 1
+        if attempts["count"] < 3:
+            raise TimeoutError("async upstream timed out")
+        return {"id": resource_id, "status": "ok"}
+
+    timeout_out = await async_flaky_fetch(resource_id="res-1")
+    assert timeout_out == {"id": "res-1", "status": "ok"}
+    assert async_flaky_fetch.last_result is not None
+    assert async_flaky_fetch.last_result.healed is True
+    assert async_flaky_fetch.last_result.attempts == 3
+    assert recorded_delays == [0.05, 0.1]
+    assert all(
+        d.failure_type is FailureType.TIMEOUT for d in async_flaky_fetch.last_result.detections
+    )
+
+    async def async_backup(query: str) -> dict[str, Any]:
+        return {"results": [f"backup:{query}"], "query": query}
+
+    @heal(
+        policies=[
+            RetryBackoff(max_retries=1, base_delay_seconds=0.01),
+            FallbackTool(),
+            Escalate(),
+        ],
+        fallbacks=[async_backup],
+        max_attempts=3,
+    )
+    async def async_primary_search(query: str) -> dict[str, Any]:
+        return {"results": [], "query": query}
+
+    empty_out = await async_primary_search(query="semantic search")
+    assert empty_out == {"results": ["backup:semantic search"], "query": "semantic search"}
+    assert async_primary_search.last_result is not None
+    assert async_primary_search.last_result.healed is True
+    assert async_primary_search.last_result.final_tool_name == "async_backup"
+    assert any(
+        d.failure_type is FailureType.EMPTY_RESULT
+        for d in async_primary_search.last_result.detections
+    )
+
+
+@pytest.mark.asyncio
+async def test_engine_execute_async_direct() -> None:
+    async def async_calc(amount: float) -> dict[str, float]:
+        return {"total": round(amount * 1.2, 2)}
+
+    engine = RecoveryEngine(policies=[RepairArgs(), Escalate()], max_recovery_attempts=2)
+    engine.register_tool(async_calc)
+
+    result = await engine.execute_async("async_calc", {"amnt": "50.0"})
+    assert result.succeeded is True
+    assert result.healed is True
+    assert result.final_arguments == {"amount": 50.0}
+    assert result.value == {"total": 60.0}

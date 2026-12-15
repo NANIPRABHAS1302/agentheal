@@ -189,16 +189,7 @@ def heal(
 
         call_history: list[ToolCallRecord] = []
 
-        @functools.wraps(target_fn)
-        def wrapper(*args: Any, **kwargs: Any) -> Any:
-            bound_args = _bind_arguments_lenient(target_fn, args, kwargs)
-            healing_result = engine.execute(
-                primary_name,
-                bound_args,
-                tool_fn=target_fn,
-                history=tuple(call_history),
-            )
-            wrapper_ref: Any = wrapper
+        def _finalize_call(wrapper_ref: Any, healing_result: HealingResult) -> Any:
             wrapper_ref.last_result = healing_result
             if healing_result.records:
                 call_history.append(healing_result.records[-1])
@@ -206,12 +197,41 @@ def heal(
                 return healing_result
             return healing_result.value
 
+        if inspect.iscoroutinefunction(target_fn):
+
+            @functools.wraps(target_fn)
+            async def async_wrapper(*args: Any, **kwargs: Any) -> Any:
+                bound_args = _bind_arguments_lenient(target_fn, args, kwargs)
+                healing_result = await engine.execute_async(
+                    primary_name,
+                    bound_args,
+                    tool_fn=target_fn,
+                    history=tuple(call_history),
+                )
+                return _finalize_call(async_wrapper, healing_result)
+
+            wrapper_fn: Callable[..., Any] = async_wrapper
+        else:
+
+            @functools.wraps(target_fn)
+            def sync_wrapper(*args: Any, **kwargs: Any) -> Any:
+                bound_args = _bind_arguments_lenient(target_fn, args, kwargs)
+                healing_result = engine.execute(
+                    primary_name,
+                    bound_args,
+                    tool_fn=target_fn,
+                    history=tuple(call_history),
+                )
+                return _finalize_call(sync_wrapper, healing_result)
+
+            wrapper_fn = sync_wrapper
+
         def reset_history() -> None:
             call_history.clear()
-            wrapper_ref: Any = wrapper
+            wrapper_ref: Any = wrapper_fn
             wrapper_ref.last_result = None
 
-        wrapper_any: Any = wrapper
+        wrapper_any: Any = wrapper_fn
         wrapper_any.engine = engine
         wrapper_any.tool_spec = resolved_spec
         wrapper_any.history = call_history
