@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import datetime
 import difflib
 import hashlib
 import json
@@ -35,6 +36,23 @@ PLACEHOLDER_TOKENS = frozenset(
         "todo",
     }
 )
+SLASH_MDY_PATTERN = re.compile(r"^(\d{1,2})/(\d{1,2})/(\d{4})$")
+SLASH_YMD_PATTERN = re.compile(r"^(\d{4})/(\d{1,2})/(\d{1,2})$")
+
+
+def _normalize_slash_date(value: str) -> str | None:
+    mdy_match = SLASH_MDY_PATTERN.match(value)
+    if mdy_match is not None:
+        month, day, year = (int(group) for group in mdy_match.groups())
+    else:
+        ymd_match = SLASH_YMD_PATTERN.match(value)
+        if ymd_match is None:
+            return None
+        year, month, day = (int(group) for group in ymd_match.groups())
+    try:
+        return datetime.date(year, month, day).isoformat()
+    except ValueError:
+        return None
 
 
 class RecoveryStrategy(str, Enum):
@@ -324,6 +342,12 @@ class RepairArgs(RecoveryPolicy):
                 if has_def and isinstance(def_val, str) and def_val.strip():
                     updated = def_val
                     changes.append(f"filled_invalid_string:{field_name}")
+
+            if prop_schema.get("format") == "date":
+                normalized_date = _normalize_slash_date(updated)
+                if normalized_date is not None and normalized_date != updated:
+                    updated = normalized_date
+                    changes.append(f"normalized_date:{field_name}")
 
             max_len = prop_schema.get("maxLength")
             if isinstance(max_len, int) and len(updated) > max_len:
