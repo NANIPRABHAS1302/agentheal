@@ -317,3 +317,43 @@ def test_escalate_handles_all_failure_types() -> None:
         action = policy.recover(ctx)
         assert action.decision is RecoveryDecision.ESCALATE
         assert action.details["failure_type"] == failure_type.value
+
+
+def test_repair_args_normalizes_valid_slash_dates_and_skips_impossible_dates() -> None:
+    spec = ToolSpec(
+        name="schedule_report",
+        input_schema={
+            "type": "object",
+            "properties": {
+                "start_date": {"type": "string", "format": "date"},
+                "end_date": {"type": "string", "format": "date"},
+                "bad_date": {"type": "string", "format": "date"},
+                "plain_text": {"type": "string"},
+            },
+            "required": ["start_date", "end_date"],
+            "additionalProperties": False,
+        },
+    )
+    policy = RepairArgs()
+    rec = ToolCallRecord(
+        tool_name="schedule_report",
+        arguments={
+            "start_date": " 04/05/2026 ",
+            "end_date": "2026/11/9",
+            "bad_date": "02/30/2026",
+            "plain_text": "04/05/2026",
+        },
+    )
+    ctx = RecoveryContext(
+        record=rec,
+        detection=_make_detection(FailureType.SCHEMA_VIOLATION, "schedule_report"),
+        registry={"schedule_report": spec},
+    )
+    action = policy.recover(ctx)
+    assert action.decision is RecoveryDecision.RETRY_WITH_ARGS
+    assert action.arguments == {
+        "start_date": "2026-04-05",
+        "end_date": "2026-11-09",
+        "bad_date": "02/30/2026",
+        "plain_text": "04/05/2026",
+    }
