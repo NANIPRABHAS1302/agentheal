@@ -4,11 +4,20 @@ import contextlib
 import json
 import sqlite3
 from collections.abc import Iterator, Mapping, Sequence
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
 from agentheal.core.tracer import JsonlTracer, TraceEvent
 from agentheal.core.types import EventKind, FailureType, TraceSummary
+
+
+@dataclass(frozen=True)
+class PolicyMetrics:
+    policy_name: str
+    completed_recoveries: int
+    recovery_success_rate: float
+    average_tokens: float
 
 
 class SqliteTraceStore:
@@ -290,6 +299,38 @@ class SqliteTraceStore:
             "totals_by_tool": totals_by_tool,
             "max_cell_count": max_cell_count,
         }
+
+    def get_policy_metrics(self) -> list[PolicyMetrics]:
+        with self._connect() as conn:
+            rows = conn.execute(
+                """
+                WITH recoveries AS (
+                    SELECT json_extract(payload_json, '$.policy_name') AS policy_name,
+                           kind, tokens_used
+                    FROM events
+                    WHERE kind IN ('recovery_succeeded', 'recovery_failed')
+                      AND json_type(payload_json, '$.policy_name') = 'text'
+                )
+                SELECT policy_name,
+                       COUNT(*) AS completed_recoveries,
+                       AVG(CASE WHEN kind = 'recovery_succeeded' THEN 1.0 ELSE 0.0 END)
+                           AS recovery_success_rate,
+                       AVG(tokens_used) AS average_tokens
+                FROM recoveries
+                WHERE trim(policy_name) <> ''
+                GROUP BY policy_name
+                ORDER BY policy_name
+                """
+            ).fetchall()
+        return [
+            PolicyMetrics(
+                policy_name=str(row["policy_name"]),
+                completed_recoveries=int(row["completed_recoveries"]),
+                recovery_success_rate=float(row["recovery_success_rate"]),
+                average_tokens=float(row["average_tokens"]),
+            )
+            for row in rows
+        ]
 
     def get_overview_stats(self) -> dict[str, Any]:
         with self._connect() as conn:
