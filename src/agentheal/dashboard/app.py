@@ -12,7 +12,7 @@ from agentheal._version import __version__
 from agentheal.bench.suite import AgentHealBench
 from agentheal.core.tracer import JsonlTracer, TraceEvent
 from agentheal.dashboard.otel import OtelExporter
-from agentheal.dashboard.store import SqliteTraceStore
+from agentheal.dashboard.store import PolicyMetrics, SqliteTraceStore
 
 
 class IngestEventsRequest(BaseModel):
@@ -73,6 +73,14 @@ def create_app(
     @app.get("/api/overview")
     def overview() -> dict[str, Any]:
         return store.get_overview_stats()
+
+    @app.get(
+        "/api/metrics/policies",
+        description="Group completed recoveries by policy. Rates are fractions from 0 to 1; "
+        "average tokens are per completed recovery, not per trace.",
+    )
+    def policy_metrics() -> list[PolicyMetrics]:
+        return store.get_policy_metrics()
 
     @app.get("/api/traces")
     def list_traces(

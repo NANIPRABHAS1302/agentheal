@@ -235,3 +235,48 @@ def test_fastapi_dashboard_endpoints_and_static_mount(tmp_path: Path) -> None:
     ui_res = client.get("/")
     assert ui_res.status_code == 200
     assert "AgentHeal UI" in ui_res.text
+
+
+def test_policy_metrics_empty_database(tmp_path: Path) -> None:
+    with TestClient(create_app(db_path=tmp_path / "empty.sqlite3")) as client:
+        response = client.get("/api/metrics/policies")
+    assert response.status_code == 200
+    assert response.json() == []
+
+
+def test_policy_metrics_group_completed_recoveries(tmp_path: Path) -> None:
+    trace_file = tmp_path / "policy-events.jsonl"
+    _generate_sample_trace_file(trace_file)
+    app = create_app(db_path=tmp_path / "metrics.sqlite3", trace_file=trace_file)
+
+    tracer = JsonlTracer(keep_in_memory=True)
+    tracer.record_recovery_outcome(
+        "RepairArgs", FailureType.BAD_ARGS, succeeded=False, tokens_used=6
+    )
+    tracer.record_recovery_attempt("RepairArgs", FailureType.BAD_ARGS)
+    tracer.record_recovery_outcome("", FailureType.BAD_ARGS, succeeded=True, tokens_used=400)
+    tracer.record_event(kind=EventKind.RECOVERY_SUCCEEDED, tokens_used=500)
+
+    with TestClient(app) as client:
+        ingest = client.post(
+            "/api/ingest/events",
+            json={"events": [event.to_dict() for event in tracer.events]},
+        )
+        assert ingest.status_code == 200
+        response = client.get("/api/metrics/policies")
+
+    assert response.status_code == 200
+    assert response.json() == [
+        {
+            "policy_name": "Escalate",
+            "completed_recoveries": 1,
+            "recovery_success_rate": 0.0,
+            "average_tokens": 0.0,
+        },
+        {
+            "policy_name": "RepairArgs",
+            "completed_recoveries": 2,
+            "recovery_success_rate": 0.5,
+            "average_tokens": 9.0,
+        },
+    ]

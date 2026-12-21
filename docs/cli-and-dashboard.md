@@ -13,6 +13,7 @@
 | :--- | :--- | :--- |
 | `/health` | `GET` | Service status, version, SQLite path, and trace counts |
 | `/api/overview` | `GET` | Global KPIs and recovery policy invocation breakdown |
+| `GET /api/metrics/policies` | Completed recovery count, success rate (0–1), and mean tokens per completed recovery, grouped by named policy. |
 | `/api/traces` | `GET` | Paginated list of recorded traces with status badges |
 | `/api/traces/{trace_id}` | `GET` | Trace summary and chronological event timeline |
 | `/api/heatmap` | `GET` | Tool × `FailureType` density matrix with recovered/failed counts |
