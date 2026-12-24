@@ -1,15 +1,23 @@
 # AgentHeal
 
+**Framework-agnostic, 100% offline self-healing reliability middleware for tool-calling LLM agents — tracing, diagnosing, and recovering 6 runtime failure classes with 90.0% fault recovery and 95.4% test coverage.**
+
 [![CI](https://github.com/NANIPRABHAS1302/agentheal/actions/workflows/ci.yml/badge.svg)](https://github.com/NANIPRABHAS1302/agentheal/actions/workflows/ci.yml)
-[![Python 3.10+](https://img.shields.io/badge/python-3.10%20%7C%203.11%20%7C%203.12-blue.svg)](https://www.python.org/downloads/)
-[![Coverage](https://img.shields.io/badge/coverage-95.4%25-brightgreen.svg)](https://github.com/NANIPRABHAS1302/agentheal/actions/workflows/ci.yml)
-[![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
-[![Ruff](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/ruff/main/assets/badge/v2.json)](https://github.com/astral-sh/ruff)
-[![mypy: strict](https://img.shields.io/badge/mypy-strict-blue.svg)](https://mypy-lang.org/)
+[![Release](https://img.shields.io/github/v/release/NANIPRABHAS1302/agentheal?color=E11D48&label=release)](https://github.com/NANIPRABHAS1302/agentheal/releases/tag/v1.0.0)
+[![Coverage](https://img.shields.io/badge/coverage-95.4%25-16A34A.svg)](https://github.com/NANIPRABHAS1302/agentheal/actions/workflows/ci.yml)
+[![Python 3.10+](https://img.shields.io/badge/python-3.10%20%7C%203.11%20%7C%203.12-3776AB.svg)](pyproject.toml)
+[![mypy: strict](https://img.shields.io/badge/mypy-strict-blue.svg)](pyproject.toml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 
-**Self-healing reliability layer that traces, diagnoses, and recovers failures in tool-calling LLM agents — 100% offline, deterministic, and framework-agnostic.**
+---
 
-Tool-calling LLM agents fail silently in production: hallucinated tool names, typoed JSON keys, out-of-range arguments, transient API timeouts, empty search results, and infinite retry loops. **AgentHeal** intercepts every tool invocation, emits structured JSONL/OpenTelemetry traces, diagnoses failures deterministically across six failure classes, and applies a composable recovery cascade before escalating.
+## Live Dashboard Preview
+
+*Headless Playwright capture of the `agentheal serve` FastAPI + React/Vite dark-mode trace timeline and failure heatmap after seeding offline demo traces.*
+
+![AgentHeal Dark-Mode Trace Timeline and Failure Heatmap](docs/media/dashboard-preview.png)
+
+---
 
 ## Architecture
 
@@ -27,130 +35,82 @@ flowchart LR
     SQLite --> OTel["OtelExporter (OTLP/JSON)"]
 ```
 
-## Key Capabilities
+---
 
-- **Structured Observability**: Thread-safe JSONL tracer (`JsonlTracer`) with run/tool span context managers, SQLite trace storage (`SqliteTraceStore`), and W3C-compliant OpenTelemetry OTLP/JSON export (`OtelExporter`).
-- **Six Deterministic Failure Detectors**: `WrongToolDetector`, `SchemaViolationDetector`, `BadArgsDetector`, `TimeoutDetector`, `EmptyResultDetector`, and `LoopDetector` running in a prioritized `DetectorSuite`.
-- **Five Composable Recovery Policies**: `RepairArgs`, `RetryBackoff`, `FallbackTool`, `Replan`, and `Escalate` wired via `RecoveryEngine` or a one-line `@heal` decorator.
-- **Framework Adapters**: Drop-in offline-testable adapters for plain Python functions (`PlainFunctionAdapter`), OpenAI Chat Completions (`OpenAIAdapter`), LangGraph (`LangGraphAdapter` & `HealedToolNode`), and Google Gemini (`GeminiAdapter`).
-- **AgentHeal-Bench**: 132 deterministic offline tasks (`12` clean control + `120` fault-injected across all 6 failure types) with exact token/cost accounting and JSON/Markdown exporters.
-- **Typer CLI & Dark-Mode Dashboard**: `agentheal run | bench | replay | serve` with Rich terminal tables and a FastAPI + React/Vite trace timeline and failure heatmap UI.
+## Results &amp; Benchmarks (`AgentHeal-Bench v1`, `seed = 42`)
 
-## Quickstart
+Measured offline via `agentheal bench --seed 42` (`132` tasks: `12` clean controls + `120` fault-injected tasks across all `6` failure classes, including `12` intentionally unrecoverable tasks testing honest escalation) and `pytest -v --cov=agentheal` (**`49 passed`**, **`95.4%` coverage**, `ruff` + strict `mypy` clean).
 
-### Installation
+### Overall Benchmark Comparison
 
-```bash
-git clone https://github.com/NANIPRABHAS1302/agentheal.git
-cd agentheal
-python -m venv .venv
-pip install -e ".[dev]"
-```
-
-### Self-Heal Any Tool with `@heal`
-
-```python
-from typing import Literal
-from agentheal import Escalate, FallbackTool, JsonlTracer, RepairArgs, RetryBackoff, heal
-
-tracer = JsonlTracer("traces/demo.jsonl", agent_name="docs-agent")
-
-def backup_search(query: str, limit: int = 5, category: Literal["api", "guide"] = "guide") -> dict[str, object]:
-    return {"source": "cache", "results": [f"cached:{category}:{query}"] * limit}
-
-@heal(
-    policies=[
-        RepairArgs(),
-        RetryBackoff(max_retries=2, base_delay_seconds=0.05),
-        FallbackTool(),
-        Escalate(),
-    ],
-    tracer=tracer,
-    fallbacks=[backup_search],
-)
-def search_docs(query: str, limit: int = 5, category: Literal["api", "guide"] = "guide") -> dict[str, object]:
-    return {"source": "primary", "results": [f"{category}:{query}"] * limit}
-
-result = search_docs(qurey="oauth2", limit="3", category="API", extra_noise=True)
-print(result)
-```
-
-### CLI Workflow (100% Offline, No API Keys Required)
-
-```bash
-agentheal run "search documentation for oauth" --adapter openai --fault wrong_tool --trace-file run.jsonl
-agentheal replay run.jsonl
-agentheal bench --seed 42 --json-out bench.json --md-out bench.md
-agentheal bench --limit 10 --csv-out tasks.csv
-agentheal serve --host 127.0.0.1 --port 8000 --trace-file run.jsonl
-```
-
-### Docker Quickstart
-
-```bash
-docker compose up --build
-```
-
-Open `http://127.0.0.1:8000` and click **Seed Offline Demo Traces** to populate the dark-mode failure heatmap and span timeline immediately.
-
-## AgentHeal-Bench v1 Results
-
-All numbers below were generated directly by running `agentheal bench --seed 42` offline (`132` tasks: `12` clean control tasks + `20` fault-injected tasks per each of the `6` failure types, including `12` intentionally unrecoverable edge cases to test honest escalation).
-
-### Overall Comparison
-
-| Metric | Baseline | AgentHeal | Delta |
+| Metric | Baseline | **AgentHeal** | Delta |
 | :--- | ---: | ---: | ---: |
-| Task Success Rate | 9.09% (12/132) | 90.91% (120/132) | +81.82% |
-| Fault Recovery Rate | 0.00% (0/120) | 90.00% (108/120) | +90.00% |
-| Escalated Tasks | - | 12 | - |
-| Total Tokens | 26596 | 28724 | +2128 |
-| Extra Tokens / Recovery | - | 19.70 | - |
-| Total Cost (USD) | $0.080848 | $0.087232 | +$0.006384 |
-| Extra Cost / Recovery (USD) | - | $0.000059 | - |
-| Mean Latency (ms) | 0.003 | 0.335 | +0.332 |
+| **Task Success Rate** | `9.09%` (`12/132`) | **`90.91%`** (`120/132`) | **`+81.82 pp`** |
+| **Fault Recovery Rate** | `0.00%` (`0/120`) | **`90.00%`** (`108/120`) | **`+90.00 pp`** |
+| **Honest Escalations** | `—` | **`12`** (`100%` of unrecoverable) | `—` |
+| **Total Tokens / Extra per Recovery** | `26,596` | `28,724` (**`19.70`** / recovery) | `+2,128` |
+| **Total Cost / Extra per Recovery (USD)** | `$0.080848` | `$0.087232` (**`$0.000059`** / recovery) | `+$0.006384` |
+| **Mean Latency (ms)** | `0.003` | **`0.335`** | `+0.332 ms` |
 
-### Breakdown by Failure Category
+<details>
+<summary><strong>Per-Failure-Class Breakdown &amp; Recovery Policy Invocations</strong></summary>
 
-| Category | Tasks | Baseline Pass | AgentHeal Pass | Recovery Rate | Escalated | Avg Extra Tokens | Avg Extra Cost (USD) |
-| :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| `clean` | 12 | 100.00% (12/12) | 100.00% (12/12) | N/A | 0 | 0.00 | $0.000000 |
-| `schema_violation` | 20 | 0.00% (0/20) | 90.00% (18/20) | 90.00% | 2 | 10.80 | $0.000032 |
-| `wrong_tool` | 20 | 0.00% (0/20) | 90.00% (18/20) | 90.00% | 2 | 19.20 | $0.000058 |
-| `bad_args` | 20 | 0.00% (0/20) | 90.00% (18/20) | 90.00% | 2 | 10.80 | $0.000032 |
-| `timeout` | 20 | 0.00% (0/20) | 90.00% (18/20) | 90.00% | 2 | 6.40 | $0.000019 |
-| `empty_result` | 20 | 0.00% (0/20) | 90.00% (18/20) | 90.00% | 2 | 16.00 | $0.000048 |
-| `loop` | 20 | 0.00% (0/20) | 90.00% (18/20) | 90.00% | 2 | 43.20 | $0.000130 |
+<br />
 
-### Recovery Policy Invocations
+| Failure Category | Tasks | Baseline Pass | AgentHeal Pass | Recovery Rate | Escalated | Avg Extra Tokens |
+| :--- | ---: | ---: | ---: | ---: | ---: | ---: |
+| `clean` | `12` | `100.00%` (`12/12`) | `100.00%` (`12/12`) | N/A | `0` | `0.00` |
+| `schema_violation` | `20` | `0.00%` (`0/20`) | `90.00%` (`18/20`) | `90.00%` | `2` | `10.80` |
+| `wrong_tool` | `20` | `0.00%` (`0/20`) | `90.00%` (`18/20`) | `90.00%` | `2` | `19.20` |
+| `bad_args` | `20` | `0.00%` (`0/20`) | `90.00%` (`18/20`) | `90.00%` | `2` | `10.80` |
+| `timeout` | `20` | `0.00%` (`0/20`) | `90.00%` (`18/20`) | `90.00%` | `2` | `6.40` |
+| `empty_result` | `20` | `0.00%` (`0/20`) | `90.00%` (`18/20`) | `90.00%` | `2` | `16.00` |
+| `loop` | `20` | `0.00%` (`0/20`) | `90.00%` (`18/20`) | `90.00%` | `2` | `43.20` |
 
-| Policy | Invocations |
-| :--- | ---: |
-| `RetryBackoff` | 69 |
-| `RepairArgs` | 36 |
-| `FallbackTool` | 34 |
-| `Replan` | 24 |
-| `Escalate` | 12 |
+Policy invocations across the 132-task benchmark: `RetryBackoff` (`69`), `RepairArgs` (`36`), `FallbackTool` (`34`), `Replan` (`24`), `Escalate` (`12`).
 
-## Framework Adapters
+</details>
 
-| Adapter | Target Ecosystem | Offline Mock Included | Key Entry Point |
-| :--- | :--- | :--- | :--- |
-| `PlainFunctionAdapter` | Any Python callable | Built-in | `adapter.wrap(fn)` / `adapter.invoke(...)` |
-| `OpenAIAdapter` | OpenAI Chat Completions SDK & REST | `MockOpenAIClient` | `adapter.run_agent_loop(...)` |
-| `LangGraphAdapter` | LangGraph `StateGraph` & `ToolNode` | `MockLangGraphAgent` | `adapter.as_tool_node()` / `adapter.run_graph(...)` |
-| `GeminiAdapter` | Google Gemini `google-genai` & REST | `MockGeminiClient` | `adapter.run_agent_loop(...)` |
+---
 
-## Documentation & Community
+## Quick Start (3 Commands)
 
-- [Documentation Site](docs/index.md) — Architecture, detectors, recovery policies, adapters, benchmark methodology, and dashboard guide.
-- [Contributing Guide](CONTRIBUTING.md) — Local development setup, Conventional Commits, and quality gates.
-- [Good First Issues](docs/community/good-first-issues.md) — 10 scoped starter issues ready for contributors.
-- [Changelog](CHANGELOG.md) — Release history.
-- [Security Policy](SECURITY.md) — Vulnerability disclosure process.
-- [Code of Conduct](CODE_OF_CONDUCT.md) — Community standards.
-- [Citation](CITATION.cff) — Academic citation metadata.
+```bash
+# 1. Create virtual environment & install AgentHeal with dev tooling (100% offline, no API keys needed)
+python -m venv .venv && .venv/bin/pip install -e ".[dev]"  # Windows: .venv\Scripts\pip install -e ".[dev]"
 
-## License
+# 2. Run the 132-task AgentHeal-Bench v1 evaluation & full quality/coverage suite
+agentheal bench --seed 42 --json-out bench.json --md-out bench.md && pytest -v --cov=agentheal
 
-Released under the [MIT License](LICENSE).
+# 3. Start the FastAPI + React/Vite dark-mode trace dashboard (or docker compose up --build)
+agentheal serve --host 127.0.0.1 --port 8000
+```
+
+Open **`http://127.0.0.1:8000`** and click **Seed Offline Demo Traces** to inspect spans and the failure heatmap.
+
+---
+
+To export one row per task for a spreadsheet, run `agentheal bench --limit 10 --csv-out tasks.csv`. Omit `--limit 10` for the full benchmark.
+
+## Design Decisions &amp; Trade-offs
+
+- **Deterministic Rule-First Detectors Over LLM-as-a-Judge Recovery:** Running prioritized deterministic detectors (`WrongTool`, `SchemaViolation`, `BadArgs`, `Timeout`, `EmptyResult`, `Loop`) before invoking an LLM keeps mean recovery overhead at **`0.335 ms`** and **`19.70`** extra tokens per recovery. *Trade-off:* Purely semantic tool errors that conform to valid schemas require downstream verification or explicit escalation.
+- **Composable Decorator (`@heal`) + Framework Adapters (`Plain`, `OpenAI`, `LangGraph`, `Gemini`):** Allows single-line adoption on existing Python functions or LangGraph `ToolNode`s without locking teams into a custom agent runtime. *Trade-off:* Adapter shims must track upstream SDK signature changes across providers.
+- **Append-Only JSONL + SQLite + W3C OTLP/JSON Export:** Thread-safe JSONL logs support zero-dependency local replay (`agentheal replay`), SQLite backs the FastAPI dashboard, and `OtelExporter` integrates with Jaeger/Grafana/Datadog. *Trade-off:* SQLite is optimized for local/single-node observability rather than high-throughput multi-region clusters.
+- **Strict Typing (`mypy --strict`) + 85% CI Coverage Floor (`95.4%` Actual):** Enforcing strict static types across `src` and `tests` across Python 3.10–3.12 catches policy-cascade state bugs at lint time. *Trade-off:* Slightly higher verbosity when authoring new custom adapters.
+
+---
+
+## Limitations &amp; Future Work
+
+- **Syntactic vs. Semantic Fault Boundary:** `RepairArgs` repairs fuzzy parameter typos, type coercions, and extra noise keys deterministically; semantically wrong queries (valid schema, wrong entity) are outside tool-layer repair and should pair with claim verification (see `TraceRecover`).
+- **Offline Mock Benchmark Baseline:** `AgentHeal-Bench v1` isolates deterministic tool-layer reliability without network jitter; real production latency depends on upstream LLM and tool SLAs.
+- **Roadmap:** Add async-first `@aheal` middleware for streaming tool calls, native MCP (Model Context Protocol) tool-server adapter, and live OpenTelemetry gRPC collector exporter.
+
+---
+
+## Documentation &amp; License
+
+- **Model Card:** [docs/MODEL_CARD.md](docs/MODEL_CARD.md) · **Docs Source:** [docs/index.md](docs/index.md)
+- **Community &amp; Governance:** [CONTRIBUTING.md](CONTRIBUTING.md) · [CHANGELOG.md](CHANGELOG.md) · [SECURITY.md](SECURITY.md) · [CITATION.cff](CITATION.cff)
+- **License:** Released under the [MIT License](LICENSE).
