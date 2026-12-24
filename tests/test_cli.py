@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import csv
 import json
 from pathlib import Path
 from typing import Any
@@ -204,3 +205,14 @@ def test_cli_serve_dry_run_and_uvicorn_invocation(
     assert launched["host"] == "0.0.0.0"
     assert launched["port"] == 9001
     assert launched["app"] is not None
+
+
+def test_bench_csv_with_json_stdout(tmp_path: Path) -> None:
+    path = tmp_path / "tasks.csv"
+    result = runner.invoke(app, ["bench", "--limit", "10", "--csv-out", str(path), "--json"])
+    assert result.exit_code == 0
+    outcomes = json.loads(result.stdout)["outcomes"]
+    with path.open(newline="", encoding="utf-8") as stream:
+        rows = list(csv.DictReader(stream))
+    assert len(rows) == 10
+    assert [row["task_id"] for row in rows] == [item["task_id"] for item in outcomes]

@@ -90,6 +90,8 @@ Open **`http://127.0.0.1:8000`** and click **Seed Offline Demo Traces** to inspe
 
 ---
 
+To export one row per task for a spreadsheet, run `agentheal bench --limit 10 --csv-out tasks.csv`. Omit `--limit 10` for the full benchmark.
+
 ## Design Decisions &amp; Trade-offs
 
 - **Deterministic Rule-First Detectors Over LLM-as-a-Judge Recovery:** Running prioritized deterministic detectors (`WrongTool`, `SchemaViolation`, `BadArgs`, `Timeout`, `EmptyResult`, `Loop`) before invoking an LLM keeps mean recovery overhead at **`0.335 ms`** and **`19.70`** extra tokens per recovery. *Trade-off:* Purely semantic tool errors that conform to valid schemas require downstream verification or explicit escalation.

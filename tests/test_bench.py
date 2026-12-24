@@ -1,6 +1,9 @@
 from __future__ import annotations
 
+import csv
+import io
 import json
+from dataclasses import fields, replace
 from pathlib import Path
 from typing import Any
 
@@ -13,10 +16,12 @@ from agentheal.bench import (
     LLMToolCall,
     MockLLM,
     MockLLMConfig,
+    TaskOutcome,
     build_benchmark_tools,
     build_default_tasks,
     compute_metrics,
     estimate_tokens,
+    export_csv,
     export_json,
     export_markdown,
 )
@@ -208,3 +213,17 @@ def test_bench_filtering_tracing_and_empty_metrics(tmp_path: Path) -> None:
     subset = bench.run(tracer=tracer, categories=["timeout", "loop"], limit=6)
     assert subset.metrics.total_tasks == 6
     assert len(JsonlTracer.load_jsonl(tmp_path / "bench_trace.jsonl")) > 0
+
+
+def test_csv_export_preserves_fields_and_empty_header(tmp_path: Path) -> None:
+    report = AgentHealBench(seed=42).run(limit=1)
+    outcome = replace(report.outcomes[0], tool_name='sample, "quoted"', policies_used=("a,b", "c"))
+    path = tmp_path / "results" / "tasks.csv"
+    content = export_csv(replace(report, outcomes=(outcome,)), path)
+    assert path.read_bytes() == content.encode("utf-8")
+    reader = csv.DictReader(io.StringIO(content))
+    assert reader.fieldnames == [field.name for field in fields(TaskOutcome)]
+    (row,) = reader
+    assert row["tool_name"] == outcome.tool_name
+    assert json.loads(row["policies_used"]) == ["a,b", "c"]
+    assert export_csv(replace(report, outcomes=())) == content.splitlines(keepends=True)[0]

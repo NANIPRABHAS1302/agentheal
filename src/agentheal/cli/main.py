@@ -26,6 +26,7 @@ from agentheal.bench import (
     MockLLM,
     MockLLMConfig,
     build_benchmark_tools,
+    export_csv,
     export_json,
     export_markdown,
 )
@@ -399,6 +400,10 @@ def bench_command(
         int | None,
         typer.Option("--limit", "-n", help="Limit total benchmark tasks executed."),
     ] = None,
+    csv_out: Annotated[
+        Path | None,
+        typer.Option("--csv-out", help="Write one CSV row per benchmark task."),
+    ] = None,
     json_out: Annotated[
         Path | None,
         typer.Option("--json-out", help="Write full JSON benchmark report to file."),
@@ -418,6 +423,8 @@ def bench_command(
     bench = AgentHealBench(seed=seed)
     report = bench.run(tracer=tracer, categories=category, limit=limit)
 
+    if csv_out is not None:
+        export_csv(report, csv_out)
     if json_out is not None:
         export_json(report, json_out)
     if md_out is not None:
@@ -428,6 +435,8 @@ def bench_command(
         return
 
     render_benchmark_report(console, report)
+    if csv_out is not None:
+        console.print(f"Saved CSV report to {csv_out}")
     if json_out is not None:
         console.print(f"Saved JSON report to {json_out}")
     if md_out is not None:
